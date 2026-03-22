@@ -1,0 +1,1557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>SPECTER-9 PRO | Advanced Paranormal Detection System</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@300;400;600;700;900&family=VT323&display=swap');
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:#010508; --bg2:#020b0e; --panel:#030d12; --panel2:#041018;
+  --border:#0a2030; --border2:#0f3550;
+  --neon:#00e5ff; --neon-dim:#006070;
+  --green:#00ff88; --green-dim:#004422;
+  --warn:#ffb300; --danger:#ff1744; --danger2:#b71c1c;
+  --purple:#e040fb; --text:#7ecfde; --text-dim:#2a5060;
+  --mono:'Share Tech Mono',monospace; --orb:'Orbitron',sans-serif; --vt:'VT323',monospace;
+  --glow-neon:0 0 8px #00e5ff,0 0 20px rgba(0,229,255,.3);
+  --glow-green:0 0 8px #00ff88,0 0 20px rgba(0,255,136,.3);
+  --glow-warn:0 0 8px #ffb300,0 0 20px rgba(255,179,0,.3);
+  --glow-red:0 0 8px #ff1744,0 0 30px rgba(255,23,68,.4);
+}
+
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--mono);overflow-x:hidden;cursor:crosshair}
+
+/* CRT scanlines */
+body::before{content:'';position:fixed;inset:0;z-index:9900;pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,.13) 3px,rgba(0,0,0,.13) 4px)}
+/* Vignette */
+body::after{content:'';position:fixed;inset:0;z-index:9901;pointer-events:none;
+  background:radial-gradient(ellipse at center,transparent 50%,rgba(0,0,0,.75) 100%)}
+
+/* ── ALERT OVERLAY ── */
+#alert-overlay{display:none;position:fixed;inset:0;z-index:9902;pointer-events:none;
+  background:rgba(255,23,68,.06);animation:flashRed .4s ease-in-out infinite alternate}
+@keyframes flashRed{to{background:rgba(255,23,68,.2)}}
+
+/* ═══════════════════════════════════════════════════════════
+   PRESENTER INTRO SCREEN
+═══════════════════════════════════════════════════════════ */
+#presenter-screen{
+  position:fixed;inset:0;z-index:9980;background:#000;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  transition:opacity 1.2s cubic-bezier(.4,0,.2,1);
+  overflow:hidden;
+}
+#presenter-screen.fade-out{opacity:0;pointer-events:none}
+
+/* starfield canvas behind everything */
+#star-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+
+/* horizontal scan line that sweeps */
+.p-scan-line{
+  position:absolute;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent 0%,var(--neon) 30%,var(--green) 70%,transparent 100%);
+  opacity:.5;
+  animation:scanSweep 4s linear infinite;
+  top:0;
+}
+@keyframes scanSweep{0%{top:0;opacity:0}10%{opacity:.5}90%{opacity:.5}100%{top:100%;opacity:0}}
+
+.p-frame{
+  position:relative;z-index:2;
+  display:flex;flex-direction:column;align-items:center;gap:0;
+  padding:60px 40px;
+  border:1px solid rgba(0,229,255,.1);
+  box-shadow:0 0 80px rgba(0,229,255,.04),inset 0 0 60px rgba(0,0,0,.6);
+}
+.p-frame::before,.p-frame::after{
+  content:'';position:absolute;width:20px;height:20px;
+  border-color:var(--neon);border-style:solid;opacity:.5;
+}
+.p-frame::before{top:-1px;left:-1px;border-width:2px 0 0 2px}
+.p-frame::after{bottom:-1px;right:-1px;border-width:0 2px 2px 0}
+
+.p-presents{
+  font-family:var(--orb);font-size:clamp(.5rem,1.4vw,.75rem);letter-spacing:8px;
+  color:var(--text-dim);text-transform:uppercase;
+  opacity:0;animation:pFadeUp .9s ease .4s forwards;
+  margin-bottom:10px;
+}
+@keyframes pFadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+.p-divider-top{
+  width:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(0,229,255,.4),transparent);
+  margin-bottom:28px;
+  animation:pExpand .9s cubic-bezier(.22,1,.36,1) .9s forwards;
+}
+@keyframes pExpand{to{width:clamp(180px,35vw,360px)}}
+
+.p-name{
+  font-family:var(--orb);font-size:clamp(2.2rem,8vw,5.5rem);font-weight:900;
+  letter-spacing:3px;line-height:1;text-align:center;
+  background:linear-gradient(125deg,#00e5ff 0%,#00ff88 35%,#00e5ff 65%,#ffffff 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  opacity:0;
+  animation:pNameIn 1.4s cubic-bezier(.16,1,.3,1) 1.4s forwards,
+            pNamePulse 3s ease 2.8s infinite alternate;
+}
+@keyframes pNameIn{
+  from{opacity:0;transform:scale(.88) translateY(20px);filter:blur(12px)}
+  to{opacity:1;transform:scale(1) translateY(0);filter:blur(0)}
+}
+@keyframes pNamePulse{
+  from{filter:drop-shadow(0 0 6px rgba(0,229,255,.3))}
+  to{filter:drop-shadow(0 0 28px rgba(0,229,255,.8)) drop-shadow(0 0 50px rgba(0,255,136,.35))}
+}
+
+.p-divider-bot{
+  width:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--green),var(--neon),transparent);
+  margin-top:22px;box-shadow:0 0 12px var(--neon);
+  animation:pExpand .8s cubic-bezier(.22,1,.36,1) 2.8s forwards;
+}
+
+.p-title{
+  font-family:var(--orb);font-size:clamp(.45rem,1.3vw,.7rem);letter-spacing:5px;
+  color:rgba(0,229,255,.5);text-transform:uppercase;margin-top:16px;
+  opacity:0;animation:pFadeUp .7s ease 3.2s forwards;
+}
+.p-subtitle{
+  font-family:var(--vt);font-size:clamp(1rem,2.5vw,1.3rem);letter-spacing:3px;
+  color:rgba(0,229,255,.22);margin-top:28px;text-align:center;
+  opacity:0;animation:pFadeUp .8s ease 3.6s forwards;
+}
+
+.p-skip{
+  position:absolute;bottom:28px;right:28px;z-index:3;
+  font-family:var(--orb);font-size:.5rem;letter-spacing:2px;
+  color:var(--text-dim);border:1px solid var(--border2);
+  padding:5px 14px;cursor:pointer;background:transparent;
+  opacity:0;animation:pFadeUp .5s ease 2s forwards;
+  transition:color .2s,border-color .2s,box-shadow .2s;
+}
+.p-skip:hover{color:var(--neon);border-color:var(--neon);box-shadow:0 0 12px rgba(0,229,255,.2)}
+
+/* ═══════════════════════════════════════════════════════════
+   BOOT SCREEN
+═══════════════════════════════════════════════════════════ */
+#boot-screen{
+  display:none;position:fixed;inset:0;z-index:9970;background:#010508;
+  flex-direction:column;align-items:center;justify-content:center;gap:20px;
+  transition:opacity .8s ease;
+}
+#boot-screen.hidden{opacity:0;pointer-events:none}
+.boot-logo{font-family:var(--orb);font-size:clamp(1.8rem,6vw,3.2rem);font-weight:900;
+  color:var(--neon);text-shadow:var(--glow-neon);letter-spacing:6px;animation:bootFlicker 2s ease-in-out}
+@keyframes bootFlicker{0%{opacity:0}20%{opacity:1}22%{opacity:0}24%{opacity:1}40%{opacity:.3}42%{opacity:1}100%{opacity:1}}
+.boot-sub{font-family:var(--orb);font-size:.65rem;letter-spacing:4px;color:var(--text-dim);margin-top:-8px}
+.boot-by{font-family:var(--mono);font-size:.55rem;letter-spacing:3px;color:#1a4a5a;margin-top:-6px}
+#boot-prog-wrap{width:320px;height:2px;background:rgba(0,229,255,.1);border:1px solid var(--border2)}
+#boot-prog{height:100%;width:0%;background:var(--neon);box-shadow:var(--glow-neon);transition:width .06s}
+#boot-log{font-family:var(--vt);font-size:1rem;color:#2a6a7a;text-align:left;width:320px;height:130px;overflow:hidden}
+.boot-line{animation:bLine .1s ease forwards}
+@keyframes bLine{from{opacity:0}to{opacity:1}}
+
+/* ═══════════════════════════════════════════════════════════
+   ENTITY ALERT BANNER
+═══════════════════════════════════════════════════════════ */
+#entity-banner{
+  display:none;position:fixed;top:0;left:0;right:0;z-index:9950;
+  background:linear-gradient(90deg,rgba(255,23,68,.96),rgba(140,0,30,.96));
+  padding:8px 20px;text-align:center;
+  font-family:var(--orb);font-size:.72rem;letter-spacing:3px;color:#fff;
+  text-shadow:0 0 12px rgba(255,255,255,.5);
+  animation:bannerPulse .5s infinite alternate;border-bottom:1px solid var(--danger);
+}
+@keyframes bannerPulse{to{background:linear-gradient(90deg,rgba(140,0,30,.96),rgba(255,23,68,.96))}}
+
+/* ═══════════════════════════════════════════════════════════
+   LAYOUT
+═══════════════════════════════════════════════════════════ */
+#app{min-height:100vh;display:grid;grid-template-rows:auto 1fr auto;padding:10px;gap:10px;max-width:1300px;margin:0 auto}
+
+/* ── HEADER ── */
+header{
+  background:var(--panel);border:1px solid var(--border2);
+  padding:12px 18px;display:flex;align-items:center;justify-content:space-between;
+  flex-wrap:wrap;gap:10px;position:relative;overflow:hidden;
+  box-shadow:0 4px 40px rgba(0,0,0,.9),inset 0 0 60px rgba(0,0,0,.5);
+}
+header::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent 0%,var(--neon) 30%,var(--green) 70%,transparent 100%);opacity:.7}
+header::after{content:'';position:absolute;bottom:0;left:-100%;width:200%;height:1px;
+  background:linear-gradient(90deg,transparent,var(--neon),transparent);animation:hScan 6s linear infinite}
+@keyframes hScan{to{left:0%}}
+
+.logo-block{display:flex;flex-direction:column;gap:2px}
+.logo{font-family:var(--orb);font-size:clamp(1.1rem,3vw,1.8rem);font-weight:900;
+  color:var(--neon);text-shadow:var(--glow-neon);letter-spacing:4px;animation:logoFlicker 8s infinite}
+@keyframes logoFlicker{0%,88%,90%,92%,100%{opacity:1;text-shadow:var(--glow-neon)}89%{opacity:.1;text-shadow:none}91%{opacity:.6}93%{opacity:.05}94%{opacity:1}}
+.logo-sub{font-family:var(--orb);font-size:.48rem;letter-spacing:4px;color:var(--text-dim)}
+.logo-by{font-family:var(--mono);font-size:.44rem;letter-spacing:2px;color:var(--neon-dim)}
+
+.hdr-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{font-family:var(--orb);font-size:.52rem;letter-spacing:1px;padding:4px 9px;
+  border:1px solid var(--border2);color:var(--neon);background:rgba(0,229,255,.04);
+  text-shadow:var(--glow-neon);white-space:nowrap}
+.chip.warn{color:var(--warn);border-color:rgba(255,179,0,.3);text-shadow:var(--glow-warn);background:rgba(255,179,0,.04)}
+.chip.danger{color:var(--danger);border-color:rgba(255,23,68,.4);text-shadow:var(--glow-red);background:rgba(255,23,68,.06);animation:chipDgr .6s infinite alternate}
+@keyframes chipDgr{to{background:rgba(255,23,68,.16)}}
+
+#scan-btn{font-family:var(--orb);font-size:.68rem;letter-spacing:2px;padding:10px 22px;
+  border:1px solid var(--green);background:transparent;color:var(--green);cursor:pointer;
+  text-transform:uppercase;transition:all .25s;box-shadow:0 0 12px rgba(0,255,136,.15);position:relative;overflow:hidden}
+#scan-btn:hover{box-shadow:0 0 25px rgba(0,255,136,.4);background:rgba(0,255,136,.06)}
+#scan-btn.active{border-color:var(--danger);color:var(--danger);box-shadow:var(--glow-red);animation:sbPulse 1.2s infinite}
+@keyframes sbPulse{50%{box-shadow:0 0 40px rgba(255,23,68,.7)}}
+#fs-btn{font-family:var(--orb);font-size:.52rem;letter-spacing:1px;padding:6px 10px;
+  border:1px solid var(--border);background:transparent;color:var(--text-dim);cursor:pointer;transition:all .2s}
+#fs-btn:hover{border-color:var(--neon);color:var(--neon)}
+
+/* ── MAIN GRID ── */
+main{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;align-items:start}
+@media(max-width:900px){main{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){main{grid-template-columns:1fr}}
+
+/* ── CARDS ── */
+.card{background:var(--panel);border:1px solid var(--border);padding:14px;
+  position:relative;overflow:hidden;
+  box-shadow:0 4px 30px rgba(0,0,0,.8),inset 0 0 40px rgba(0,0,0,.4);transition:border-color .4s}
+.card:hover{border-color:var(--border2)}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--border2),transparent)}
+.card.alert-card{border-color:rgba(255,23,68,.4);box-shadow:var(--glow-red),0 4px 30px rgba(0,0,0,.8)}
+.ct{font-family:var(--orb);font-size:.56rem;letter-spacing:3px;text-transform:uppercase;
+  color:var(--neon);margin-bottom:12px;display:flex;align-items:center;justify-content:space-between}
+.ct-left{display:flex;align-items:center;gap:6px}
+.cbadge{font-size:.48rem;padding:2px 6px;border:1px solid currentColor;letter-spacing:1px;color:var(--text-dim);border-color:var(--border)}
+.cbadge.live{color:var(--green);border-color:var(--green-dim);animation:liveBlink 2s infinite}
+@keyframes liveBlink{50%{opacity:.4}}
+
+/* ── EMF full width ── */
+#card-emf{grid-column:1/-1}
+.emf-main{display:grid;grid-template-columns:auto 1fr auto;gap:20px;align-items:center}
+@media(max-width:560px){.emf-main{grid-template-columns:1fr;gap:10px}}
+.emf-bigval{font-family:var(--orb);font-size:clamp(2rem,5vw,3.4rem);font-weight:900;
+  color:var(--neon);text-shadow:var(--glow-neon);line-height:1;white-space:nowrap;transition:color .3s,text-shadow .3s}
+.emf-bigunit{font-size:.38em;letter-spacing:3px;opacity:.7;display:block;margin-top:4px}
+.emf-channels{flex:1;display:flex;flex-direction:column;gap:5px}
+.emf-row{display:flex;align-items:center;gap:7px}
+.emf-lbl{font-size:.52rem;width:32px;color:var(--text-dim);flex-shrink:0}
+.emf-track{flex:1;height:9px;background:rgba(0,229,255,.04);border:1px solid var(--border);overflow:hidden;position:relative}
+.emf-fill{height:100%;width:0%;transition:width .1s;background:var(--green);box-shadow:0 0 8px currentColor;position:relative}
+.emf-fill::after{content:'';position:absolute;right:0;top:0;bottom:0;width:5px;background:#fff;opacity:.45;filter:blur(2px)}
+.emf-val{font-size:.52rem;width:36px;text-align:right;color:var(--text-dim);flex-shrink:0}
+#emf-wave{display:block;border:1px solid var(--border);background:rgba(0,0,0,.5);margin-top:8px}
+.emf-foot{display:flex;justify-content:space-between;margin-top:5px;font-size:.56rem;color:var(--text-dim)}
+#emf-alert{color:var(--danger);text-shadow:var(--glow-red);opacity:0;transition:opacity .3s;font-family:var(--orb);font-size:.56rem;letter-spacing:1px}
+
+/* ── RADAR ── */
+#card-radar{grid-row:span 2}
+.radar-wrap{display:flex;flex-direction:column;align-items:center;gap:8px}
+#radarCanvas{display:block;border-radius:50%;box-shadow:0 0 30px rgba(0,255,136,.1)}
+.radar-stats{display:grid;grid-template-columns:1fr 1fr;gap:5px;width:100%}
+.rstat{background:rgba(0,229,255,.03);border:1px solid var(--border);padding:5px 8px;text-align:center}
+.rstat-lbl{font-size:.48rem;letter-spacing:2px;color:var(--text-dim);margin-bottom:3px}
+.rstat-val{font-family:var(--orb);font-size:.75rem;color:var(--neon)}
+#targets-list{font-size:.58rem;width:100%;max-height:80px;overflow-y:auto;scrollbar-width:none}
+.trow{display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid rgba(10,32,48,.6)}
+.tid{color:var(--green)} .tdist{color:var(--warn)} .tstr{color:var(--danger)}
+
+/* ── PRESENCE ── */
+.presence-wrap{display:flex;flex-direction:column;align-items:center;gap:8px}
+#presenceCanvas{display:block}
+.pres-pct{font-family:var(--orb);font-size:clamp(2rem,4vw,2.8rem);font-weight:900;
+  color:var(--green);text-shadow:var(--glow-green);transition:color .5s,text-shadow .5s;line-height:1}
+.pres-status{font-size:.56rem;letter-spacing:2px;color:var(--text-dim);text-align:center}
+.pres-factors{display:grid;grid-template-columns:1fr 1fr;gap:4px;width:100%;margin-top:6px}
+.pf{display:flex;align-items:center;justify-content:space-between;
+  background:rgba(0,229,255,.02);border:1px solid var(--border);padding:3px 7px;font-size:.5rem}
+.pf-lbl{color:var(--text-dim)}
+.pf-track{flex:1;height:3px;background:rgba(0,229,255,.08);margin:0 5px}
+.pf-fill{height:100%;width:0%;background:var(--neon);transition:width .4s}
+.pf-val{color:var(--neon);font-family:var(--orb);font-size:.48rem;min-width:22px;text-align:right}
+
+/* ── THERMAL + ION ── */
+.therm-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.therm-main{display:flex;flex-direction:column;align-items:center;gap:4px}
+#tempCanvas{display:block}
+.temp-val{font-family:var(--orb);font-size:1.9rem;font-weight:700;color:var(--neon);
+  text-shadow:var(--glow-neon);transition:color .6s;margin-top:4px}
+.temp-delta{font-size:.56rem;letter-spacing:1px;color:var(--text-dim)}
+.temp-humidity{font-size:.5rem;color:var(--text-dim);margin-top:2px}
+.ion-panel{display:flex;flex-direction:column;gap:5px}
+.ion-title{font-family:var(--orb);font-size:.48rem;letter-spacing:2px;color:var(--purple);margin-bottom:3px;text-shadow:0 0 8px var(--purple)}
+.ion-row{display:flex;align-items:center;gap:5px;font-size:.52rem}
+.ion-lbl{color:var(--text-dim);width:58px;flex-shrink:0}
+.ion-track{flex:1;height:6px;background:rgba(224,64,251,.05);border:1px solid var(--border);overflow:hidden}
+.ion-fill{height:100%;width:0%;background:var(--purple);box-shadow:0 0 5px var(--purple);transition:width .4s}
+.ion-val{color:var(--purple);min-width:42px;text-align:right}
+.ion-foot{font-size:.52rem;color:var(--text-dim);margin-top:5px;border-top:1px solid var(--border);padding-top:5px}
+
+/* ── AUDIO FFT ── */
+#audioCanvas{display:block;border:1px solid var(--border);background:#000}
+.audio-stats{display:flex;justify-content:space-between;margin-top:6px;font-size:.55rem;flex-wrap:wrap;gap:4px}
+.astat{text-align:center}
+.astat-lbl{color:var(--text-dim);font-size:.48rem;letter-spacing:1px}
+.astat-val{font-family:var(--orb);color:var(--neon)}
+
+/* ── COMPASS ── */
+.comp-wrap{display:flex;flex-direction:column;align-items:center;gap:8px}
+#compassCanvas{display:block}
+.comp-stats{display:grid;grid-template-columns:1fr 1fr;gap:5px;width:100%}
+.cstat{background:rgba(0,229,255,.03);border:1px solid var(--border);padding:5px 8px;text-align:center}
+.cstat-lbl{font-size:.48rem;letter-spacing:2px;color:var(--text-dim)}
+.cstat-val{font-family:var(--orb);font-size:.75rem;color:var(--neon)}
+
+/* ── EVP ── */
+#evp-btn{width:100%;padding:11px;font-family:var(--orb);font-size:.62rem;letter-spacing:2px;
+  border:1px solid var(--neon);background:transparent;color:var(--neon);cursor:pointer;
+  text-transform:uppercase;transition:all .25s;margin-bottom:10px;box-shadow:0 0 10px rgba(0,229,255,.1)}
+#evp-btn:hover:not(:disabled){background:rgba(0,229,255,.08);box-shadow:0 0 20px rgba(0,229,255,.3)}
+#evp-btn:disabled{opacity:.4;cursor:not-allowed}
+#evp-screen{min-height:68px;background:#000;border:1px solid var(--border);padding:9px;
+  font-family:var(--vt);font-size:1.08rem;line-height:1.5;color:var(--green);text-shadow:var(--glow-green);
+  position:relative;overflow:hidden;word-break:break-word}
+#evp-screen::after{content:'';position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(0,255,136,.025) 0px,rgba(0,255,136,.025) 1px,transparent 1px,transparent 2px)}
+.evp-conf{margin-top:7px;display:flex;align-items:center;gap:8px;font-size:.52rem}
+.evp-conf-lbl{color:var(--text-dim)}
+.evp-conf-track{flex:1;height:3px;background:rgba(0,229,255,.06);border:1px solid var(--border)}
+.evp-conf-fill{height:100%;width:0%;background:var(--green);box-shadow:var(--glow-green);transition:width 1.2s}
+
+/* ── SPIRIT ── */
+.spirit-display{background:#000;border:1px solid var(--border);padding:12px;text-align:center;
+  margin-bottom:10px;min-height:96px;display:flex;flex-direction:column;justify-content:center;gap:3px;
+  position:relative;overflow:hidden}
+.spirit-display::before{content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(90deg,transparent,transparent 4px,rgba(255,179,0,.012) 4px,rgba(255,179,0,.012) 5px)}
+.sp-name{font-family:var(--orb);font-size:clamp(1rem,2.8vw,1.45rem);font-weight:700;
+  color:var(--warn);text-shadow:var(--glow-warn);opacity:0;transition:opacity .6s}
+.sp-date{font-size:.6rem;color:var(--text-dim);opacity:0;transition:opacity .6s .2s}
+.sp-cause{font-family:var(--vt);font-size:.88rem;color:#cc4400;opacity:0;transition:opacity .6s .35s}
+.sp-class{display:inline-block;font-size:.48rem;letter-spacing:2px;padding:2px 8px;
+  border:1px solid var(--purple);color:var(--purple);margin-top:3px;opacity:0;transition:opacity .6s .5s}
+#spirit-btn{width:100%;padding:10px;font-family:var(--orb);font-size:.58rem;letter-spacing:2px;
+  border:1px solid var(--warn);background:transparent;color:var(--warn);cursor:pointer;
+  text-transform:uppercase;transition:all .25s;box-shadow:0 0 8px rgba(255,179,0,.1)}
+#spirit-btn:hover{background:rgba(255,179,0,.08);box-shadow:0 0 20px rgba(255,179,0,.3)}
+
+/* ── SENSOR BANK ── */
+.sensor-bank{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.stile{background:rgba(0,229,255,.02);border:1px solid var(--border);padding:8px 10px;position:relative;overflow:hidden}
+.stile-lbl{font-size:.46rem;letter-spacing:2px;color:var(--text-dim);margin-bottom:4px}
+.stile-val{font-family:var(--orb);font-size:.85rem;color:var(--neon);text-shadow:var(--glow-neon)}
+.stile-sub{font-size:.47rem;color:var(--text-dim);margin-top:2px}
+.stile-bar{height:2px;background:rgba(0,229,255,.05);margin-top:5px}
+.stile-fill{height:100%;width:0%;background:var(--neon);transition:width .18s;box-shadow:var(--glow-neon)}
+
+/* ── LOG ── */
+#card-log{grid-column:1/-1}
+.log-toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+#log-clear{font-family:var(--orb);font-size:.48rem;letter-spacing:1px;padding:3px 8px;
+  border:1px solid var(--border);background:transparent;color:var(--text-dim);cursor:pointer}
+#log-clear:hover{border-color:var(--danger);color:var(--danger)}
+#log-list{max-height:155px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.log-entry{display:grid;grid-template-columns:86px 68px 1fr;gap:5px;
+  font-size:.6rem;padding:4px 0;border-bottom:1px solid rgba(10,32,48,.6);animation:logIn .3s ease}
+@keyframes logIn{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+.log-time{color:var(--text-dim)}
+.log-cat{font-family:var(--orb);font-size:.48rem;letter-spacing:1px}
+.log-cat.info{color:var(--neon-dim)} .log-cat.warn{color:var(--warn)}
+.log-cat.danger{color:var(--danger);text-shadow:var(--glow-red)} .log-cat.evp{color:var(--green)}
+.log-msg{color:#5a8a9a}
+.log-entry.warn .log-msg{color:#cc9900}
+.log-entry.danger .log-msg{color:var(--danger)}
+.log-entry.evp .log-msg{color:var(--green)}
+
+/* ── FOOTER ── */
+footer{background:var(--panel);border:1px solid var(--border);padding:6px 18px;
+  display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;
+  gap:4px;font-size:.5rem;letter-spacing:1px;color:var(--text-dim)}
+.footer-brand{color:var(--neon);text-shadow:var(--glow-neon)}
+
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2)}
+</style>
+</head>
+<body>
+
+<!-- ═══ PRESENTER INTRO ═══ -->
+<div id="presenter-screen">
+  <canvas id="star-canvas"></canvas>
+  <div class="p-scan-line"></div>
+  <div class="p-frame">
+    <div class="p-presents">A Project By</div>
+    <div class="p-divider-top"></div>
+    <div class="p-name" id="p-name-el">Dipesh Kharel</div>
+    <div class="p-divider-bot"></div>
+    <div class="p-title">Paranormal Technology Engineer</div>
+    <div class="p-subtitle">[ SPECTER-9 PRO · ADVANCED PARANORMAL DETECTION SYSTEM ]</div>
+  </div>
+  <button class="p-skip" id="p-skip-btn">SKIP ›</button>
+</div>
+
+<!-- ═══ BOOT SCREEN ═══ -->
+<div id="boot-screen">
+  <div class="boot-logo">SPECTER-9 PRO</div>
+  <div class="boot-sub">ADVANCED PARANORMAL DETECTION SYSTEM</div>
+  <div class="boot-by">by Dipesh Kharel</div>
+  <div id="boot-prog-wrap"><div id="boot-prog"></div></div>
+  <div id="boot-log"></div>
+</div>
+
+<div id="alert-overlay"></div>
+<div id="entity-banner">⚠ &nbsp; ENTITY MANIFESTATION CONFIRMED &nbsp; — &nbsp; EVACUATE AREA &nbsp; ⚠</div>
+
+<div id="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo-block">
+      <div class="logo">SPECTER-9 PRO</div>
+      <div class="logo-sub">ADVANCED PARANORMAL DETECTION SYSTEM · REV 9.4.2</div>
+      <div class="logo-by">by Dipesh Kharel</div>
+    </div>
+    <div class="hdr-right">
+      <div class="chip" id="chip-time">--:--:--</div>
+      <div class="chip" id="chip-loc">GPS: ACQUIRING</div>
+      <div class="chip" id="chip-mode">STANDBY</div>
+      <div class="chip warn" id="chip-threat">THREAT: NONE</div>
+      <button id="scan-btn">⬡ INITIATE SCAN</button>
+      <button id="fs-btn">⛶</button>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- EMF (full width) -->
+    <div class="card" id="card-emf">
+      <div class="ct">
+        <div class="ct-left"><span>⚡</span> Electromagnetic Field Monitor</div>
+        <div style="display:flex;gap:6px">
+          <span class="cbadge live" id="emf-badge">LIVE</span>
+          <span class="cbadge" id="emf-class">CLASS-0</span>
+          <span class="cbadge" id="emf-field-type-badge">BACKGROUND</span>
+        </div>
+      </div>
+      <div class="emf-main">
+        <div>
+          <div class="emf-bigval" id="emf-big">
+            <span id="emf-num">0.000</span>
+            <span class="emf-bigunit">μT · RMS</span>
+          </div>
+          <div style="font-size:.5rem;color:var(--text-dim);margin-top:6px" id="emf-subtitle">EARTH BACKGROUND FIELD</div>
+        </div>
+        <div class="emf-channels">
+          <div class="emf-row"><span class="emf-lbl">ELF-1</span><div class="emf-track"><div class="emf-fill" id="ef1"></div></div><span class="emf-val" id="ev1">0.00</span></div>
+          <div class="emf-row"><span class="emf-lbl">ELF-2</span><div class="emf-track"><div class="emf-fill" id="ef2"></div></div><span class="emf-val" id="ev2">0.00</span></div>
+          <div class="emf-row"><span class="emf-lbl">VLF</span><div class="emf-track"><div class="emf-fill" id="ef3"></div></div><span class="emf-val" id="ev3">0.00</span></div>
+          <div class="emf-row"><span class="emf-lbl">ULF</span><div class="emf-track"><div class="emf-fill" id="ef4"></div></div><span class="emf-val" id="ev4">0.00</span></div>
+        </div>
+        <div>
+          <canvas id="emf-wave" width="220" height="60"></canvas>
+          <div class="emf-foot">
+            <span id="emf-rate">RATE: --</span>
+            <span id="emf-alert">⚠ ANOMALY</span>
+            <span id="emf-snr">SNR: --dB</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RADAR -->
+    <div class="card" id="card-radar">
+      <div class="ct"><div class="ct-left"><span>◎</span> Proximity Radar</div><span class="cbadge live">SWEEP</span></div>
+      <div class="radar-wrap">
+        <canvas id="radarCanvas" width="240" height="240"></canvas>
+        <div class="radar-stats">
+          <div class="rstat"><div class="rstat-lbl">TARGETS</div><div class="rstat-val" id="r-targets">0</div></div>
+          <div class="rstat"><div class="rstat-lbl">NEAREST</div><div class="rstat-val" id="r-nearest">--</div></div>
+          <div class="rstat"><div class="rstat-lbl">BEARING</div><div class="rstat-val" id="r-bearing">---°</div></div>
+          <div class="rstat"><div class="rstat-lbl">INTENSITY</div><div class="rstat-val" id="r-intensity">LOW</div></div>
+        </div>
+        <div id="targets-list"></div>
+      </div>
+    </div>
+
+    <!-- PRESENCE -->
+    <div class="card" id="card-pres">
+      <div class="ct"><div class="ct-left"><span>◈</span> Paranormal Presence Index</div></div>
+      <div class="presence-wrap">
+        <canvas id="presenceCanvas" width="180" height="180"></canvas>
+        <div class="pres-pct" id="pres-pct">0%</div>
+        <div class="pres-status" id="pres-status">BASELINE — NO ANOMALIES</div>
+        <div class="pres-factors">
+          <div class="pf"><span class="pf-lbl">EMF</span><div class="pf-track"><div class="pf-fill" id="pff-emf"></div></div><span class="pf-val" id="pfv-emf">0%</span></div>
+          <div class="pf"><span class="pf-lbl">AUDIO</span><div class="pf-track"><div class="pf-fill" id="pff-aud"></div></div><span class="pf-val" id="pfv-aud">0%</span></div>
+          <div class="pf"><span class="pf-lbl">TEMP</span><div class="pf-track"><div class="pf-fill" id="pff-tmp"></div></div><span class="pf-val" id="pfv-tmp">0%</span></div>
+          <div class="pf"><span class="pf-lbl">MOTION</span><div class="pf-track"><div class="pf-fill" id="pff-mot"></div></div><span class="pf-val" id="pfv-mot">0%</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- THERMAL + ION -->
+    <div class="card">
+      <div class="ct"><div class="ct-left"><span>❄</span> Thermal &amp; Ion Analysis</div></div>
+      <div class="therm-grid">
+        <div class="therm-main">
+          <canvas id="tempCanvas" width="110" height="110"></canvas>
+          <div class="temp-val" id="temp-val">--°C</div>
+          <div class="temp-delta" id="temp-delta">Δ --°/min</div>
+          <div class="temp-humidity" id="temp-rh">RH: --%  &nbsp; DEW: --°C</div>
+        </div>
+        <div class="ion-panel">
+          <div class="ion-title">ION CHAMBER · CPM</div>
+          <div class="ion-row"><span class="ion-lbl">α ALPHA</span><div class="ion-track"><div class="ion-fill" id="ion-a"></div></div><span class="ion-val" id="ionv-a">--</span></div>
+          <div class="ion-row"><span class="ion-lbl">β BETA</span><div class="ion-track"><div class="ion-fill" id="ion-b"></div></div><span class="ion-val" id="ionv-b">--</span></div>
+          <div class="ion-row"><span class="ion-lbl">γ GAMMA</span><div class="ion-track"><div class="ion-fill" id="ion-g"></div></div><span class="ion-val" id="ionv-g">--</span></div>
+          <div class="ion-row"><span class="ion-lbl">Ψ ECTO</span><div class="ion-track"><div class="ion-fill" id="ion-e"></div></div><span class="ion-val" id="ionv-e">--</span></div>
+          <div class="ion-foot">TOTAL: <span id="ion-total" style="color:var(--purple);font-family:var(--orb)">--</span> pCi/L &nbsp;|&nbsp; μSv/h: <span id="ion-msv" style="color:var(--purple);font-family:var(--orb)">--</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AUDIO FFT -->
+    <div class="card">
+      <div class="ct"><div class="ct-left"><span>〜</span> Spectral Audio Analysis</div><span class="cbadge" id="mic-badge">SIM</span></div>
+      <canvas id="audioCanvas" height="90" style="width:100%;display:block;border:1px solid var(--border);background:#000"></canvas>
+      <div class="audio-stats">
+        <div class="astat"><div class="astat-lbl">RMS SPL</div><div class="astat-val" id="a-rms">--dB</div></div>
+        <div class="astat"><div class="astat-lbl">PEAK</div><div class="astat-val" id="a-peak">--dB</div></div>
+        <div class="astat"><div class="astat-lbl">INFRASOUND</div><div class="astat-val" id="a-infra">--Hz</div></div>
+        <div class="astat"><div class="astat-lbl">EVP MATCH</div><div class="astat-val" id="a-evp">--</div></div>
+      </div>
+    </div>
+
+    <!-- COMPASS -->
+    <div class="card">
+      <div class="ct"><div class="ct-left"><span>⊕</span> Geomagnetic Compass</div></div>
+      <div class="comp-wrap">
+        <canvas id="compassCanvas" width="155" height="155"></canvas>
+        <div class="comp-stats">
+          <div class="cstat"><div class="cstat-lbl">HEADING</div><div class="cstat-val" id="c-heading">---°</div></div>
+          <div class="cstat"><div class="cstat-lbl">DECLINATION</div><div class="cstat-val" id="c-decl">--°</div></div>
+          <div class="cstat"><div class="cstat-lbl">FIELD DIST</div><div class="cstat-val" id="c-dist">LOW</div></div>
+          <div class="cstat"><div class="cstat-lbl">ANOMALY</div><div class="cstat-val" id="c-anom">NONE</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EVP -->
+    <div class="card">
+      <div class="ct"><div class="ct-left"><span>◉</span> EVP Voice Capture</div><span class="cbadge" id="evp-count-badge">0 CAPTURED</span></div>
+      <button id="evp-btn">◉ SCAN FOR VOICES</button>
+      <div id="evp-screen">[ AWAITING SCAN — NO EVP SIGNAL ]</div>
+      <div class="evp-conf">
+        <span class="evp-conf-lbl">CONFIDENCE:</span>
+        <div class="evp-conf-track"><div class="evp-conf-fill" id="evp-conf-fill"></div></div>
+        <span style="font-family:var(--orb);font-size:.52rem;color:var(--green)" id="evp-conf-pct">0%</span>
+      </div>
+    </div>
+
+    <!-- SPIRIT -->
+    <div class="card">
+      <div class="ct"><div class="ct-left"><span>☠</span> Spirit Identifier</div><span class="cbadge" id="sp-count">0 IDENTIFIED</span></div>
+      <div class="spirit-display">
+        <div class="sp-name" id="sp-name">???</div>
+        <div class="sp-date" id="sp-date"></div>
+        <div class="sp-cause" id="sp-cause"></div>
+        <div class="sp-class" id="sp-class"></div>
+      </div>
+      <button id="spirit-btn">⟁ ATTEMPT IDENTIFICATION</button>
+    </div>
+
+    <!-- SENSOR BANK -->
+    <div class="card">
+      <div class="ct"><div class="ct-left"><span>◑</span> Environmental Sensor Array</div></div>
+      <div class="sensor-bank">
+        <div class="stile"><div class="stile-lbl">GYROSCOPE Z</div><div class="stile-val" id="s-gyro">--°</div><div class="stile-sub" id="s-gyro-sub">ROLL:-- PITCH:--</div><div class="stile-bar"><div class="stile-fill" id="sb-gyro"></div></div></div>
+        <div class="stile"><div class="stile-lbl">MOTION VECTOR</div><div class="stile-val" id="s-mot">--g</div><div class="stile-sub" id="s-mot-sub">X:-- Y:-- Z:--</div><div class="stile-bar"><div class="stile-fill" id="sb-mot"></div></div></div>
+        <div class="stile"><div class="stile-lbl">BAROMETRIC</div><div class="stile-val" id="s-baro">--hPa</div><div class="stile-sub" id="s-baro-sub">TREND: --</div><div class="stile-bar"><div class="stile-fill" id="sb-baro"></div></div></div>
+        <div class="stile"><div class="stile-lbl">AMBIENT LIGHT</div><div class="stile-val" id="s-lux">--lx</div><div class="stile-sub" id="s-lux-sub">ENV: --</div><div class="stile-bar"><div class="stile-fill" id="sb-lux"></div></div></div>
+      </div>
+    </div>
+
+    <!-- LOG -->
+    <div class="card" id="card-log">
+      <div class="ct">
+        <div class="ct-left"><span>▦</span> Detection Event Log</div>
+        <div class="log-toolbar" style="margin:0">
+          <span style="font-size:.48rem;color:var(--text-dim)" id="log-count">0 EVENTS</span>
+          <button id="log-clear">CLEAR</button>
+        </div>
+      </div>
+      <div id="log-list"></div>
+    </div>
+
+  </main>
+
+  <footer>
+    <span>SPECTER-9 PRO · PARANORMAL TECH DIVISION · RESTRICTED USE</span>
+    <span>Developed by <span class="footer-brand">Dipesh Kharel</span></span>
+    <span id="foot-uptime">UPTIME: 00:00:00</span>
+    <span id="foot-coords">LAT — / LON —</span>
+  </footer>
+</div>
+
+<script>
+/* ╔══════════════════════════════════════════════════════════╗
+   ║  SPECTER-9 PRO  ·  Full Paranormal Detection Engine     ║
+   ║  Developed by Dipesh Kharel                             ║
+   ╚══════════════════════════════════════════════════════════╝ */
+
+// ═══ AUDIO ENGINE ═══════════════════════════════════════════
+let _actx = null;
+const ACtx = () => { if(!_actx) _actx = new (window.AudioContext||window.webkitAudioContext)(); return _actx; };
+
+function tone(freq, dur, vol=.22, type='sine', detune=0) {
+  try {
+    const c=ACtx(), o=c.createOscillator(), g=c.createGain();
+    o.connect(g); g.connect(c.destination);
+    o.frequency.value=freq; o.type=type; o.detune.value=detune;
+    g.gain.setValueAtTime(vol,c.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001,c.currentTime+dur);
+    o.start(); o.stop(c.currentTime+dur);
+  }catch(e){}
+}
+function noise(dur=.3, vol=.1, bandpass=null) {
+  try {
+    const c=ACtx(), buf=c.createBuffer(1,c.sampleRate*dur,c.sampleRate);
+    const d=buf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+    const src=c.createBufferSource(); src.buffer=buf;
+    const g=c.createGain(); g.gain.setValueAtTime(vol,c.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001,c.currentTime+dur);
+    if(bandpass){const f=c.createBiquadFilter();f.type='bandpass';f.frequency.value=bandpass;f.Q.value=1.8;src.connect(f);f.connect(g);}
+    else src.connect(g);
+    g.connect(c.destination); src.start(); src.stop(c.currentTime+dur);
+  }catch(e){}
+}
+function bootSound() { tone(220,.08,.12); setTimeout(()=>tone(330,.08,.12),100); setTimeout(()=>tone(440,.12,.18),210); setTimeout(()=>tone(880,.35,.22),360); }
+function alertSiren() { for(let i=0;i<4;i++){setTimeout(()=>tone(880,.1,.3,'square'),i*160);setTimeout(()=>tone(660,.1,.3,'square'),i*160+80);} }
+function coldChime() { [523,659,784].forEach((f,i)=>setTimeout(()=>tone(f,.45,.12,'sine'),i*210)); }
+function emfTick(v) { tone(150+v*5, .05, .07+v*.003, 'sawtooth'); }
+
+// ═══ PRESENTER SCREEN ════════════════════════════════════════
+(function runPresenter(){
+  // Animated starfield
+  const sc = document.getElementById('star-canvas');
+  const sx = sc.getContext('2d');
+  sc.width = window.innerWidth; sc.height = window.innerHeight;
+  const stars = Array.from({length:200},()=>({
+    x:Math.random()*sc.width, y:Math.random()*sc.height,
+    r:Math.random()*1.4+.2, s:Math.random()*.4+.1,
+    b:Math.random(), phase:Math.random()*Math.PI*2
+  }));
+  let pFrame=0, pRunning=true;
+  function drawStars(){
+    if(!pRunning) return;
+    sx.clearRect(0,0,sc.width,sc.height);
+    sx.fillStyle='#000'; sx.fillRect(0,0,sc.width,sc.height);
+    stars.forEach(s=>{
+      s.y -= s.s; if(s.y<0){s.y=sc.height;s.x=Math.random()*sc.width;}
+      const brightness = .3+.7*(.5+.5*Math.sin(pFrame*.02+s.phase));
+      const col = Math.random()>.8 ? `rgba(0,255,136,${brightness*.6})` : `rgba(0,229,255,${brightness})`;
+      sx.beginPath(); sx.arc(s.x,s.y,s.r,0,Math.PI*2);
+      sx.fillStyle=col; sx.shadowColor=col; sx.shadowBlur=s.r>1?6:0;
+      sx.fill(); sx.shadowBlur=0;
+    });
+    pFrame++;
+    requestAnimationFrame(drawStars);
+  }
+  drawStars();
+
+  const el = document.getElementById('presenter-screen');
+  const skipBtn = document.getElementById('p-skip-btn');
+  function dismiss(){
+    pRunning=false;
+    el.classList.add('fade-out');
+    setTimeout(()=>{el.style.display='none'; runBoot();}, 1200);
+  }
+  skipBtn.addEventListener('click', dismiss);
+  setTimeout(dismiss, 6000);
+})();
+
+// ═══ BOOT SEQUENCE ═══════════════════════════════════════════
+const BOOT_LINES = [
+  'SPECTER-9 PRO · firmware v9.4.2 · by Dipesh Kharel',
+  'Initializing sensor arrays ...',
+  'EMF module [ELF/VLF/ULF]: OK',
+  'Thermal sensor [±0.1°C]: OK',
+  'Ion chamber [α/β/γ]: OK',
+  'Audio DSP [FFT-512]: OK',
+  'Geomagnetic compass: OK',
+  'Barometric sensor: OK',
+  'EVP processor: OK',
+  'Entity tracking engine: OK',
+  'All systems nominal ── READY',
+];
+function runBoot(){
+  const bs = document.getElementById('boot-screen');
+  bs.style.display='flex';
+  const prog=$('boot-prog'), logEl=$('boot-log');
+  let i=0,p=0;
+  const iv=setInterval(()=>{
+    p+=100/BOOT_LINES.length;
+    prog.style.width=Math.min(100,p)+'%';
+    if(i<BOOT_LINES.length){
+      const ln=document.createElement('div'); ln.className='boot-line';
+      ln.textContent='> '+BOOT_LINES[i];
+      ln.style.color=i===BOOT_LINES.length-1?'#00ff88':'#2a6a7a';
+      logEl.appendChild(ln); logEl.scrollTop=logEl.scrollHeight; i++;
+    }
+    if(p>=100){
+      clearInterval(iv); bootSound();
+      setTimeout(()=>{
+        bs.classList.add('hidden');
+        log('SPECTER-9 PRO online — sensor arrays active','info','SYS');
+        log('Press INITIATE SCAN to begin paranormal detection','info','SYS');
+      },800);
+    }
+  },105);
+}
+
+// ═══ HELPERS ════════════════════════════════════════════════
+const $ = id => document.getElementById(id);
+
+// Multi-harmonic smooth noise (deterministic, seed-based)
+function sn(t, seed=0, rate=1, harmonics=4){
+  let v=0,a=1,tot=0;
+  for(let i=0;i<harmonics;i++){v+=Math.sin(t*rate*.003*Math.pow(2,i)+seed+i*7.3)*a;tot+=a;a*=.55;}
+  return v/tot;
+}
+
+// ═══ STATE ════════════════════════════════════════════════
+const S={
+  scanning:false, tick:0, startTime:null,
+  // EMF
+  emfRaw:0, emfSmooth:0, emfHistory:new Array(110).fill(0),
+  emfSpiking:false, emfSpikeTicks:0, emfSpikeAmp:0, emfAnomalyClass:0,
+  emfChannels:[0,0,0,0],
+  // Temperature — realistic thermal model
+  temp:20.0, tempSmooth:20.0, tempTarget:20.0,
+  tempHistory:[], tempPrevMin:20.0, tempDeltaMin:0,
+  tempTick:0, coldSpotActive:false,
+  // Humidity (dew point model)
+  humidity:55, dewPoint:10.5,
+  // Audio
+  fftBins:new Array(64).fill(0), rmsDb:-50, peakDb:-50, peakDecay:0,
+  infraHz:7.83, micActive:false, micAnalyser:null, micBuf:null,
+  // Ions — CPM (counts per minute) model
+  ions:{alpha:16,beta:10,gamma:4,ecto:0}, ionSmooth:{alpha:16,beta:10,gamma:4,ecto:0},
+  // Compass/gyro
+  compassHeading:352.4, compassDecl:0.9, // Kathmandu declination ~0.9°W
+  compassDisturbance:0, compassPhase:Math.random()*100,
+  gyroZ:0, gyroX:0, gyroY:0, gyroActive:false,
+  // Motion
+  motionX:0, motionY:0, motionZ:9.81, motionActive:false,
+  // Baro
+  baro:1013.25, baroSmooth:1013.25, baroPrev:1013.25, baroTrend:0,
+  // Lux
+  lux:82, luxSmooth:82,
+  // Entities
+  entities:[], entityCooldown:0,
+  // Presence
+  presence:0, presFactors:{emf:0,audio:0,temp:0,motion:0},
+  // Alert
+  alertActive:false, alertCooldown:0, highFrames:0,
+  // EVP
+  evpBusy:false, evpCount:0,
+  // Spirit
+  spiritCount:0, spiritCooldown:false,
+  // Log
+  logCount:0, uptime:0
+};
+
+// ═══ DATA TABLES ═════════════════════════════════════════
+const EVP_PHRASES = [
+  "They... can... see... you...",
+  "GET OUT NOW",
+  "I never left this house",
+  "You brought it here",
+  "The door is already open",
+  "She watches while you sleep",
+  "Seven days... seven more...",
+  "Help me... please...",
+  "It is cold... so cold...",
+  "You don't belong here",
+  "He is standing behind you",
+  "We are many... you are one...",
+  "Don't... turn... around...",
+  "I am trapped between worlds",
+  "Your name... I know your name",
+  "Leave... before it wakes",
+  "They are all still here",
+  "This... this was my room",
+  "Why won't you listen to me",
+  "I... I was murdered here",
+  "Mero ghar chod... please...",    // Nepali: Leave my house
+  "Ma yahan chu... sunn...",         // Nepali: I am here... listen
+  "Timro naam... thaha cha...",      // Nepali: I know your name
+];
+
+// Nepalese names + some classic names for spirit identifier
+const SP_FIRST = [
+  // Nepalese
+  'Bishal','Pratima','Sushil','Kamala','Rajan','Sunita','Bikash','Anita',
+  'Dipak','Sarita','Suresh','Puja','Nabin','Gita','Roshan','Manisha',
+  'Nirajan','Kopila','Ashok','Sabita','Binod','Rekha','Pramod','Srijana',
+  'Anil','Mina','Ramesh','Kavita','Dinesh','Laxmi','Priya','Manoj',
+  'Hari','Sita','Ram','Durga','Krishna','Radha','Shiva','Parvati',
+  // Classic gothic
+  'Vesper','Isolde','Seraphel','Oberon','Cassiel','Theron','Nyx','Mara'
+];
+const SP_LAST = [
+  // Nepalese surnames
+  'Shrestha','Tamang','Gurung','Magar','Thapa','Rai','Limbu','Sherpa',
+  'Basnet','Karki','Adhikari','Bhattarai','Poudel','Regmi','Khanal',
+  'Dahal','Acharya','Pandey','Koirala','Bista','Raut','Sah','Yadav',
+  'Chaudhary','Sijapati','Maharjan','Dangol','Tuladhar','Manandhar','Joshi',
+  'Pradhan','Neupane','Pokharel','Subedi','Ghimire','Lamichhane','Oli',
+  // Classic gothic
+  'Nightwhisper','Ravenscar','Ashmore','Duskhollow','Thornwood','Grimshaw'
+];
+const SP_CAUSES = [
+  'Perished in the 1934 Bihar–Nepal earthquake',
+  'Lost during the trek to Everest base camp — never found',
+  'Drowned in the Bagmati river during monsoon floods',
+  'Killed in a landslide on the Araniko Highway',
+  'Victim of the 1996–2006 armed conflict — location unknown',
+  'Disappeared in the Mustang caves — 1971',
+  'Consumed by altitude sickness above 7,000m',
+  'Sealed inside a Rana-era temple — 1887',
+  'Perished in the 2015 Gorkha earthquake — Sindhupalchok',
+  'Drowned in Phewa Lake — Pokhara, 1958',
+  'Hanged during the Kot Massacre — 1846',
+  'Perished in the cellar fire — origin unknown',
+  'Lost at sea, body never recovered',
+  'Consumed by unknown plague — 1918',
+  'Sealed alive behind stone walls',
+];
+const SP_CLASSES = ['CLASS-I RESIDUAL','CLASS-II INTELLIGENT','CLASS-III POLTERGEIST','CLASS-IV APPARITION','CLASS-V DEMONIC','CLASS-VI UNKNOWN'];
+const SP_CLASS_COL = ['#00ff88','#00cfff','#ffb300','#ff6600','#ff1744','#e040fb'];
+
+// ═══ CLOCK / UPTIME ══════════════════════════════════════
+function updateClock(){
+  $('chip-time').textContent = new Date().toLocaleTimeString('en-GB');
+  if(S.startTime){
+    const e=Math.floor((Date.now()-S.startTime)/1000);
+    const h=String(Math.floor(e/3600)).padStart(2,'0');
+    const m=String(Math.floor((e%3600)/60)).padStart(2,'0');
+    const s=String(e%60).padStart(2,'0');
+    $('foot-uptime').textContent=`UPTIME: ${h}:${m}:${s}`;
+    S.uptime=e;
+  }
+}
+setInterval(updateClock,1000); updateClock();
+
+// ═══ GEOLOCATION ════════════════════════════════════════
+navigator.geolocation?.getCurrentPosition(p=>{
+  const lat=p.coords.latitude.toFixed(4), lon=p.coords.longitude.toFixed(4);
+  $('foot-coords').textContent=`LAT ${lat} / LON ${lon}`;
+  $('chip-loc').textContent=`GPS: ${lat}N`;
+});
+
+// ═══ FULLSCREEN ════════════════════════════════════════
+$('fs-btn').addEventListener('click',()=>{
+  if(!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(()=>{});
+  else document.exitFullscreen?.();
+});
+
+// ═══ MICROPHONE ════════════════════════════════════════
+async function initMic(){
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    const ctx=ACtx(), src=ctx.createMediaStreamSource(stream);
+    const analyser=ctx.createAnalyser();
+    analyser.fftSize=128; analyser.smoothingTimeConstant=.8;
+    src.connect(analyser);
+    S.micAnalyser=analyser; S.micBuf=new Uint8Array(analyser.frequencyBinCount);
+    S.micActive=true;
+    $('mic-badge').textContent='MIC LIVE'; $('mic-badge').style.color='var(--green)';
+    log('Microphone connected — real audio input active','info','MIC');
+  }catch(e){log('Microphone unavailable — simulated audio mode','warn','MIC');}
+}
+
+// ═══ DEVICE MOTION / ORIENTATION ════════════════════════
+function initMotion(){
+  if(window.DeviceOrientationEvent){
+    window.addEventListener('deviceorientation',e=>{
+      if(e.gamma!==null){
+        S.gyroActive=true;
+        S.gyroZ=((e.alpha||0)+360)%360;
+        S.gyroX=e.beta||0; S.gyroY=e.gamma||0;
+        S.compassHeading=S.gyroZ;
+      }
+    });
+  }
+  if(window.DeviceMotionEvent){
+    window.addEventListener('devicemotion',e=>{
+      const a=e.accelerationIncludingGravity;
+      if(a&&a.x!==null){
+        S.motionActive=true;
+        S.motionX=a.x||0; S.motionY=a.y||0; S.motionZ=a.z||9.81;
+      }
+    });
+  }
+}
+
+// ═══ LOG ════════════════════════════════════════════════
+function log(msg,level='info',cat=null){
+  const now=new Date();
+  const ts=now.toLocaleTimeString('en-GB');
+  const ms=String(now.getMilliseconds()).padStart(3,'0');
+  const catLabel=cat||level.toUpperCase();
+  const div=document.createElement('div'); div.className=`log-entry ${level}`;
+  div.innerHTML=`<span class="log-time">${ts}.${ms}</span><span class="log-cat ${level}">${catLabel}</span><span class="log-msg">${msg}</span>`;
+  $('log-list').prepend(div);
+  S.logCount++; $('log-count').textContent=`${S.logCount} EVENTS`;
+  while($('log-list').children.length>50) $('log-list').removeChild($('log-list').lastChild);
+}
+$('log-clear').addEventListener('click',()=>{ $('log-list').innerHTML=''; S.logCount=0; $('log-count').textContent='0 EVENTS'; });
+
+// ═══ ENTITY CLASS ════════════════════════════════════════
+class Entity{
+  constructor(id){
+    this.id=id;
+    this.angle=Math.random()*Math.PI*2;
+    this.dist=.25+Math.random()*.65;
+    this.dA=(Math.random()-.5)*.012;
+    this.dD=(Math.random()-.5)*.006;
+    this.strength=.2+Math.random()*.8;
+    this.phase=Math.random()*100;
+    this.age=0; this.maxAge=350+Math.random()*700;
+  }
+  update(){
+    this.angle+=this.dA+sn(this.age*.01,this.phase)*.01;
+    this.dist=Math.max(.08,Math.min(.94,this.dist+this.dD+sn(this.age*.008,this.phase+5)*.004));
+    this.strength=.2+.8*(.5+.5*sn(this.age*.025,this.phase+10));
+    this.age++; return this.age<this.maxAge;
+  }
+  get x(){ return Math.cos(this.angle)*this.dist; }
+  get y(){ return Math.sin(this.angle)*this.dist; }
+  get meters(){ return (this.dist*22).toFixed(1); }
+  get bearing(){ return Math.round(((this.angle*180/Math.PI)+360)%360); }
+}
+
+// ═══ REALISTIC SENSOR PHYSICS ══════════════════════════════
+// Unique seed per sensor channel for independence
+const SEEDS=[17.3,31.7,53.1,71.9,89.3,113.7,137.1,151.3];
+
+// EMF: Schumann resonance (7.83 Hz), power-line noise, Johnson noise floor
+// Paranormal K-II meter baseline: 0.5–2.0 mG, spikes 10–100 mG
+function physEMF(t){
+  const schumann = Math.abs(Math.sin(t*.016)*3.5 + Math.cos(t*.025)*1.8); // 7.83Hz sim
+  const powerLine = Math.abs(Math.sin(t*.082)*2.5); // 50Hz sim
+  const johnson   = Math.abs(sn(t,SEEDS[0]))*1.5 + 1.5; // thermal noise floor
+
+  let v = schumann + powerLine + johnson;
+
+  if(!S.emfSpiking && Math.random()<.004){
+    S.emfSpiking=true; S.emfSpikeTicks=25+Math.floor(Math.random()*45);
+    S.emfSpikeAmp=35+Math.random()*60;
+    log('EMF burst event — anomalous field pulse detected','warn','EMF');
+  }
+  if(S.emfSpiking){
+    const progress=(S.emfSpikeTicks/(S.emfSpikeTicks+30));
+    v+=S.emfSpikeAmp*progress*(0.8+sn(t,SEEDS[1],3)*.2);
+    S.emfSpikeTicks--; if(S.emfSpikeTicks<=0) S.emfSpiking=false;
+  }
+
+  // Inverse-square entity proximity
+  S.entities.forEach(e=>{
+    const iSq=1/Math.max(.04,e.dist*e.dist);
+    v+=e.strength*iSq*16*(0.7+sn(t,SEEDS[2])*.3);
+  });
+  return Math.min(100,Math.max(0,v));
+}
+
+// Temperature: Newton's cooling + convection cold spots
+// Real cold spots: 5–15°C drops over 10–30 seconds
+function physTemp(t){
+  const ambient=20.2+sn(t,SEEDS[3],0.28)*0.9; // slow ambient drift
+  let convDrop=0;
+  S.entities.forEach(e=>{
+    if(e.dist<0.75){
+      const prox=Math.max(0,0.75-e.dist)/0.75;
+      convDrop+=e.strength*prox*prox*13; // inverse-square convection
+    }
+  });
+  S.coldSpotActive=convDrop>2.5;
+  // Add tiny sensor noise (NTC thermistor ±0.1°C)
+  return ambient-convDrop + sn(t,SEEDS[4],0.5)*0.08;
+}
+
+// Humidity: Magnus formula for dew point
+function physHumidity(temp){
+  const H=55+sn(S.tick,SEEDS[5],0.1)*8;
+  // Dew point via Magnus formula
+  const a=17.27,b=237.7;
+  const alpha=(a*temp)/(b+temp)+Math.log(H/100);
+  const dp=(b*alpha)/(a-alpha);
+  return {rh:Math.round(Math.max(10,Math.min(100,H))), dew:dp};
+}
+
+// Ion chamber: Poisson-distributed counts per minute (realistic Geiger)
+// Background: α 15–20 CPM, β 8–12 CPM, γ 3–6 CPM
+function physIons(t,pres){
+  // Poisson noise via Box-Muller-like approximation
+  const pn=(mean)=>Math.max(0,mean+Math.sqrt(mean)*sn(t,SEEDS[0]+mean*.01)*0.6);
+
+  let entityBoost=0;
+  S.entities.forEach(e=>{entityBoost+=e.strength*(1-e.dist)*10;});
+
+  const ecto=pres>45 ? (pres-45)*0.9*Math.abs(sn(t,SEEDS[1],2))+entityBoost*.5 : 0;
+
+  return {
+    alpha: pn(17+entityBoost*.7),
+    beta:  pn(10+entityBoost*.5),
+    gamma: pn(4+entityBoost*.3),
+    ecto:  Math.max(0,ecto),
+  };
+}
+
+// Barometric: baseline 1013.25 hPa, entity micro-drop (−0.3 to −1.5 hPa)
+function physBaro(t){
+  const base=1013.25+sn(t,SEEDS[2],0.12)*2.5;
+  const entityDrop=S.entities.reduce((s,e)=>s+e.strength*(1-e.dist)*1.2,0);
+  return Math.max(975,Math.min(1045,base-entityDrop));
+}
+
+// Lux: indoor baseline 80 lx, entity EM interference dims lights
+function physLux(t){
+  const base=82+sn(t,SEEDS[3],0.18)*15;
+  const dim=S.entities.reduce((s,e)=>s+e.strength*(1-e.dist)*22,0);
+  return Math.max(0,base-dim+sn(t,SEEDS[4],0.4)*3);
+}
+
+// Audio: ambient noise floor + infrasound entity signature
+// Infrasound: entities produce 8–22 Hz vibrations
+function physAudio(t){
+  const floor=32+sn(t,SEEDS[5],0.3)*6;
+  let infra=0;
+  S.entities.forEach(e=>{
+    const freq=8+e.dist*14;
+    infra+=e.strength*(1-e.dist)*Math.abs(Math.sin(t*freq*.0012))*22;
+  });
+  const evpRes=S.presence>40 ? Math.abs(sn(t,SEEDS[0],4))*S.presence*.28 : 0;
+  S.infraHz=8+Math.abs(sn(t,SEEDS[1],0.2))*7+S.entities.reduce((s,e)=>s+e.strength*2,0);
+  return Math.min(100,floor+infra+evpRes);
+}
+
+// ═══ CANVAS RENDERERS ════════════════════════════════════
+
+/* EMF Oscilloscope */
+const emfWaveCtx = $('emf-wave').getContext('2d');
+function drawEMFWave(){
+  const c=emfWaveCtx, w=$('emf-wave').width, h=$('emf-wave').height;
+  c.fillStyle='#000'; c.fillRect(0,0,w,h);
+  // Grid
+  c.strokeStyle='rgba(0,229,255,.05)'; c.lineWidth=.5;
+  for(let i=0;i<=4;i++){const y=h/4*i;c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke();}
+  if(!S.scanning){c.strokeStyle='rgba(0,229,255,.12)';c.lineWidth=1;c.beginPath();c.moveTo(0,h/2);c.lineTo(w,h/2);c.stroke();return;}
+  const col=S.emfAnomalyClass>=3?'#ff1744':S.emfAnomalyClass>=1?'#ffb300':'#00ff88';
+  c.strokeStyle=col; c.shadowColor=col; c.shadowBlur=3; c.lineWidth=1.5;
+  c.beginPath();
+  S.emfHistory.forEach((v,i)=>{
+    const x=(i/(S.emfHistory.length-1))*w;
+    const y=h/2-(v/100)*(h*.44);
+    i===0?c.moveTo(x,y):c.lineTo(x,y);
+  });
+  c.stroke(); c.shadowBlur=0;
+  c.strokeStyle='rgba(0,229,255,.1)'; c.lineWidth=.5; c.setLineDash([2,4]);
+  c.beginPath();c.moveTo(0,h/2);c.lineTo(w,h/2);c.stroke();c.setLineDash([]);
+}
+
+/* Radar */
+const radarC=$('radarCanvas'), rc=radarC.getContext('2d'), RR=radarC.width/2;
+let radarSweep=0;
+function drawRadar(){
+  rc.clearRect(0,0,radarC.width,radarC.height);
+  const bg=rc.createRadialGradient(RR,RR,0,RR,RR,RR);
+  bg.addColorStop(0,'#011208'); bg.addColorStop(1,'#000a04');
+  rc.fillStyle=bg; rc.beginPath(); rc.arc(RR,RR,RR,0,Math.PI*2); rc.fill();
+  // Rings
+  [.25,.5,.75,1].forEach(f=>{rc.beginPath();rc.arc(RR,RR,(RR-2)*f,0,Math.PI*2);rc.strokeStyle=`rgba(0,255,136,${.05+f*.04})`;rc.lineWidth=.8;rc.stroke();});
+  // Cross
+  rc.strokeStyle='rgba(0,255,136,.07)';rc.lineWidth=.6;
+  rc.beginPath();rc.moveTo(RR,2);rc.lineTo(RR,radarC.height-2);rc.stroke();
+  rc.beginPath();rc.moveTo(2,RR);rc.lineTo(radarC.width-2,RR);rc.stroke();
+  // Cardinals
+  rc.fillStyle='rgba(0,255,136,.3)'; rc.font='7px Orbitron,monospace';
+  [['N',RR,11],['S',RR,radarC.height-3],['E',radarC.width-5,RR+4],['W',7,RR+4]].forEach(([t,x,y])=>rc.fillText(t,x-3,y));
+
+  if(S.scanning){
+    // Sweep trail
+    const sd=Math.round(radarSweep*180/Math.PI);
+    for(let d=0;d<360;d++){
+      const delta=(sd-d+360)%360;
+      if(delta<90){
+        const a=d*Math.PI/180;
+        rc.beginPath();rc.moveTo(RR,RR);rc.arc(RR,RR,RR-2,a,a+Math.PI/180);rc.closePath();
+        rc.fillStyle=`rgba(0,255,136,${(1-delta/90)*.22})`; rc.fill();
+      }
+    }
+    // Sweep line
+    rc.beginPath();rc.moveTo(RR,RR);
+    rc.lineTo(RR+Math.cos(radarSweep)*(RR-2),RR+Math.sin(radarSweep)*(RR-2));
+    rc.strokeStyle='rgba(0,255,136,.92)'; rc.lineWidth=1.5;
+    rc.shadowColor='#00ff88'; rc.shadowBlur=10; rc.stroke(); rc.shadowBlur=0;
+    radarSweep+=.038;
+    // Entity blips
+    S.entities.forEach(ent=>{
+      const ex=RR+ent.x*(RR-10), ey=RR+ent.y*(RR-10);
+      const str=ent.strength;
+      const grd=rc.createRadialGradient(ex,ey,0,ex,ey,(2+str*4)*2);
+      grd.addColorStop(0,`rgba(0,255,136,${.5+str*.5})`); grd.addColorStop(1,'transparent');
+      rc.fillStyle=grd; rc.beginPath(); rc.arc(ex,ey,(2+str*4)*2,0,Math.PI*2); rc.fill();
+      rc.fillStyle=`rgba(255,255,255,${.6+str*.4})`; rc.shadowColor='#00ff88'; rc.shadowBlur=8;
+      rc.beginPath(); rc.arc(ex,ey,1.5+str*.8,0,Math.PI*2); rc.fill(); rc.shadowBlur=0;
+    });
+  }
+  rc.beginPath();rc.arc(RR,RR,RR-1,0,Math.PI*2);rc.strokeStyle='rgba(0,255,136,.22)';rc.lineWidth=1;rc.stroke();
+  requestAnimationFrame(drawRadar);
+}
+drawRadar();
+
+/* Presence Ring */
+const presCtx=$('presenceCanvas').getContext('2d'), PC=$('presenceCanvas').width/2;
+function drawPresence(pct){
+  presCtx.clearRect(0,0,PC*2,PC*2);
+  const r=PC-16, sa=-Math.PI/2, ea=sa+(Math.PI*2*pct/100);
+  const col=pct<40?'#00ff88':pct<70?'#ffb300':'#ff1744';
+  // Segmented outer ring
+  for(let i=0;i<36;i++){
+    const a=(i/36)*Math.PI*2;
+    presCtx.beginPath(); presCtx.arc(PC,PC,r+8,a,a+Math.PI/36-.025);
+    presCtx.strokeStyle=(i/36)*100<=pct?col:'rgba(0,229,255,.05)';
+    presCtx.lineWidth=3; presCtx.stroke();
+  }
+  presCtx.beginPath(); presCtx.arc(PC,PC,r,0,Math.PI*2);
+  presCtx.strokeStyle='rgba(0,229,255,.05)'; presCtx.lineWidth=10; presCtx.stroke();
+  presCtx.beginPath(); presCtx.arc(PC,PC,r,sa,ea);
+  presCtx.strokeStyle=col; presCtx.lineWidth=10; presCtx.lineCap='round';
+  presCtx.shadowColor=col; presCtx.shadowBlur=18; presCtx.stroke(); presCtx.shadowBlur=0;
+  presCtx.beginPath(); presCtx.arc(PC,PC,4,0,Math.PI*2);
+  presCtx.fillStyle=col; presCtx.shadowColor=col; presCtx.shadowBlur=10;
+  presCtx.fill(); presCtx.shadowBlur=0;
+}
+drawPresence(0);
+
+/* Temperature Gauge */
+const tempCtx=$('tempCanvas').getContext('2d'), TC=$('tempCanvas').width/2;
+function drawTemp(temp){
+  tempCtx.clearRect(0,0,TC*2,TC*2);
+  const r=TC-10, minT=-5, maxT=35;
+  const norm=Math.max(0,Math.min(1,(temp-minT)/(maxT-minT)));
+  const col=temp<10?'#00cfff':temp<16?'#00ff88':temp<25?'#ffb300':'#ff6600';
+  tempCtx.beginPath(); tempCtx.arc(TC,TC,r,-Math.PI*.8,Math.PI*.8);
+  tempCtx.strokeStyle='rgba(0,229,255,.05)'; tempCtx.lineWidth=8; tempCtx.stroke();
+  const ea=-Math.PI*.8+norm*Math.PI*1.6;
+  tempCtx.beginPath(); tempCtx.arc(TC,TC,r,-Math.PI*.8,ea);
+  tempCtx.strokeStyle=col; tempCtx.lineWidth=8; tempCtx.lineCap='round';
+  tempCtx.shadowColor=col; tempCtx.shadowBlur=14; tempCtx.stroke(); tempCtx.shadowBlur=0;
+  for(let i=0;i<=8;i++){
+    const a=-Math.PI*.8+i/8*Math.PI*1.6;
+    const x1=TC+Math.cos(a)*(r-5), y1=TC+Math.sin(a)*(r-5);
+    const x2=TC+Math.cos(a)*(r-13), y2=TC+Math.sin(a)*(r-13);
+    tempCtx.beginPath(); tempCtx.moveTo(x1,y1); tempCtx.lineTo(x2,y2);
+    tempCtx.strokeStyle='rgba(0,229,255,.14)'; tempCtx.lineWidth=1; tempCtx.stroke();
+  }
+  tempCtx.font='bold 8px Orbitron'; tempCtx.fillStyle='rgba(0,229,255,.3)';
+  tempCtx.textAlign='center'; tempCtx.fillText('THERMAL',TC,TC+6);
+}
+drawTemp(20);
+
+/* Compass */
+const compCtx=$('compassCanvas').getContext('2d'), CC=$('compassCanvas').width/2;
+function drawCompass(heading, disturb){
+  compCtx.clearRect(0,0,CC*2,CC*2);
+  const r=CC-8;
+  compCtx.beginPath(); compCtx.arc(CC,CC,r,0,Math.PI*2);
+  compCtx.strokeStyle=`rgba(0,229,255,${.18+disturb*.3})`; compCtx.lineWidth=1.5;
+  compCtx.shadowColor=`rgba(0,229,255,${.25+disturb*.5})`; compCtx.shadowBlur=disturb*12;
+  compCtx.stroke(); compCtx.shadowBlur=0;
+  // Ticks
+  for(let i=0;i<12;i++){
+    const a=(i/12)*Math.PI*2, big=i%3===0;
+    const x1=CC+Math.cos(a-Math.PI/2)*(r-1), y1=CC+Math.sin(a-Math.PI/2)*(r-1);
+    const x2=CC+Math.cos(a-Math.PI/2)*(r-(big?11:5)), y2=CC+Math.sin(a-Math.PI/2)*(r-(big?11:5));
+    compCtx.beginPath(); compCtx.moveTo(x1,y1); compCtx.lineTo(x2,y2);
+    compCtx.strokeStyle=big?'rgba(0,229,255,.45)':'rgba(0,229,255,.18)'; compCtx.lineWidth=big?1.5:.8; compCtx.stroke();
+  }
+  // Cardinals
+  compCtx.font='7px Orbitron'; compCtx.textAlign='center';
+  [['N',0,'#ff1744'],['E',90,'rgba(0,229,255,.55)'],['S',180,'rgba(0,229,255,.55)'],['W',270,'rgba(0,229,255,.55)']].forEach(([lbl,deg,col])=>{
+    const a=(deg-90)*Math.PI/180;
+    compCtx.fillStyle=col; compCtx.fillText(lbl,CC+Math.cos(a)*(r-20),CC+Math.sin(a)*(r-20)+3);
+  });
+  // Needle
+  const hr=(heading-90)*Math.PI/180;
+  compCtx.beginPath();
+  compCtx.moveTo(CC+Math.cos(hr-Math.PI/2)*5,CC+Math.sin(hr-Math.PI/2)*5);
+  compCtx.lineTo(CC+Math.cos(hr)*(r-21),CC+Math.sin(hr)*(r-21));
+  compCtx.lineTo(CC+Math.cos(hr+Math.PI/2)*5,CC+Math.sin(hr+Math.PI/2)*5);
+  compCtx.closePath(); compCtx.fillStyle='#ff1744'; compCtx.shadowColor='#ff1744'; compCtx.shadowBlur=7;
+  compCtx.fill(); compCtx.shadowBlur=0;
+  const oh=hr+Math.PI;
+  compCtx.beginPath();
+  compCtx.moveTo(CC+Math.cos(hr-Math.PI/2)*5,CC+Math.sin(hr-Math.PI/2)*5);
+  compCtx.lineTo(CC+Math.cos(oh)*(r-21),CC+Math.sin(oh)*(r-21));
+  compCtx.lineTo(CC+Math.cos(hr+Math.PI/2)*5,CC+Math.sin(hr+Math.PI/2)*5);
+  compCtx.closePath(); compCtx.fillStyle='rgba(0,229,255,.38)'; compCtx.fill();
+  compCtx.beginPath(); compCtx.arc(CC,CC,5,0,Math.PI*2); compCtx.fillStyle='#000'; compCtx.fill();
+  compCtx.beginPath(); compCtx.arc(CC,CC,3,0,Math.PI*2); compCtx.fillStyle='rgba(0,229,255,.8)'; compCtx.fill();
+  if(disturb>.35){
+    compCtx.beginPath(); compCtx.arc(CC,CC,r+4,0,Math.PI*2);
+    compCtx.strokeStyle=`rgba(255,23,68,${disturb*.55})`; compCtx.lineWidth=2;
+    compCtx.setLineDash([4,8]); compCtx.stroke(); compCtx.setLineDash([]);
+  }
+}
+drawCompass(0,0);
+
+/* Audio FFT */
+const audC=$('audioCanvas');
+audC.width=audC.offsetWidth||280; const audCtx2=audC.getContext('2d');
+function drawAudio(){
+  const w=audC.width, h=90;
+  audCtx2.fillStyle='#000'; audCtx2.fillRect(0,0,w,h);
+  const bw=w/S.fftBins.length;
+  S.fftBins.forEach((v,i)=>{
+    const bh=(v/255)*h*.88;
+    const hue=120+(v/255)*(-120);
+    audCtx2.fillStyle=`hsla(${hue},100%,60%,${.35+v/255*.65})`;
+    audCtx2.shadowColor=`hsl(${hue},100%,60%)`; audCtx2.shadowBlur=v>140?5:0;
+    audCtx2.fillRect(i*bw+.5,h-bh,Math.max(1,bw-.8),bh); audCtx2.shadowBlur=0;
+  });
+  const ph=Math.max(0,(S.peakDecay/255)*h*.88);
+  audCtx2.strokeStyle='rgba(255,179,0,.45)'; audCtx2.lineWidth=.8;
+  audCtx2.beginPath(); audCtx2.moveTo(0,h-ph); audCtx2.lineTo(w,h-ph); audCtx2.stroke();
+  // Frequency axis labels
+  ['20','100','1k','4k','20k'].forEach((l,i)=>{audCtx2.fillStyle='rgba(0,229,255,.18)';audCtx2.font='7px Share Tech Mono';audCtx2.fillText(l+'Hz',i*(w/4.5)+1,h-2);});
+}
+
+// ═══ ENTITY MANAGEMENT ═══════════════════════════════════
+let radarThrottle=0;
+function updateEntities(){
+  S.entities=S.entities.filter(e=>e.update());
+  if(S.entityCooldown>0){S.entityCooldown--;return;}
+  const chance=.002+S.presence*.0004;
+  if(Math.random()<chance && S.entities.length<6){
+    const ent=new Entity(`E-${String(S.tick).slice(-4)}`);
+    S.entities.push(ent); S.entityCooldown=100;
+    log(`Entity detected at ${ent.meters}m bearing ${ent.bearing}° — strength ${(ent.strength*100).toFixed(0)}%`,'warn','RADAR');
+    emfTick(ent.strength*70);
+    if(ent.strength>.72) tone(110,.7,.18,'sawtooth');
+  }
+}
+function updateRadarUI(){
+  if(radarThrottle++%8!==0) return;
+  const n=S.entities.length;
+  $('r-targets').textContent=n;
+  if(!n){$('r-nearest').textContent='--';$('r-bearing').textContent='---°';$('r-intensity').textContent='NONE';$('r-intensity').style.color='var(--neon)';$('targets-list').innerHTML='';return;}
+  const sorted=[...S.entities].sort((a,b)=>a.dist-b.dist);
+  const near=sorted[0];
+  $('r-nearest').textContent=`${near.meters}m`;
+  $('r-bearing').textContent=`${near.bearing}°`;
+  const avg=S.entities.reduce((s,e)=>s+e.strength,0)/n;
+  const intLbl=avg<.4?'LOW':avg<.7?'MODERATE':'HIGH';
+  const intCol=avg<.4?'var(--neon)':avg<.7?'var(--warn)':'var(--danger)';
+  $('r-intensity').textContent=intLbl; $('r-intensity').style.color=intCol;
+  const tl=$('targets-list'); tl.innerHTML='';
+  sorted.forEach(e=>{
+    const row=document.createElement('div'); row.className='trow';
+    row.innerHTML=`<span class="tid">${e.id}</span><span class="tdist">${e.meters}m / ${e.bearing}°</span><span class="tstr">${(e.strength*100).toFixed(0)}%</span>`;
+    tl.appendChild(row);
+  });
+}
+
+// ═══ MAIN PHYSICS TICK ═══════════════════════════════════
+let lastLoggedCold=0, lastLoggedIon=0, lastLoggedLux=0;
+function tick(){
+  if(!S.scanning){requestAnimationFrame(tick);return;}
+  S.tick++;
+  const t=S.tick;
+
+  // ─── EMF
+  S.emfRaw=physEMF(t);
+  S.emfSmooth+=(S.emfRaw-S.emfSmooth)*.12;
+  S.emfHistory.push(S.emfRaw); S.emfHistory.shift();
+
+  // 4 channels — each with independent physics offset
+  const chMults=[[.85,SEEDS[0]],[.68,SEEDS[1]],[.52,SEEDS[2]],[.38,SEEDS[3]]];
+  S.emfChannels=chMults.map(([m,sd])=>Math.min(100,S.emfSmooth*(m+Math.abs(sn(t,sd,.4))*.22)));
+
+  S.emfAnomalyClass=S.emfSmooth<10?0:S.emfSmooth<25?1:S.emfSmooth<45?2:S.emfSmooth<65?3:S.emfSmooth<83?4:5;
+  const emfCols=['#00ff88','#7fff00','#ffff00','#ffb300','#ff6600','#ff1744'];
+  const ec=emfCols[S.emfAnomalyClass];
+  const emfμT=(S.emfSmooth*.42).toFixed(3);
+  $('emf-num').textContent=emfμT;
+  const emfBig=$('emf-big'); emfBig.style.color=ec; emfBig.style.textShadow=`0 0 15px ${ec}`;
+  const clNames=['CLASS-0','CLASS-1','CLASS-2','CLASS-3','CLASS-4','CLASS-5'];
+  $('emf-class').textContent=clNames[S.emfAnomalyClass]; $('emf-class').style.color=ec;
+  $('emf-field-type-badge').textContent=S.emfAnomalyClass>=3?'PARANORMAL':S.emfAnomalyClass>=1?'ELEVATED':'BACKGROUND';
+  $('emf-subtitle').textContent=S.emfAnomalyClass>=3?'⚠ ANOMALOUS PARANORMAL FIELD DETECTED':S.emfAnomalyClass>=1?'ELEVATED ELECTROMAGNETIC FLUX':'EARTH BACKGROUND FIELD — NOMINAL';
+  ['ef1','ef2','ef3','ef4'].forEach((id,i)=>{
+    const v=S.emfChannels[i];
+    const el=$(id); el.style.width=v+'%'; el.style.background=ec; el.style.boxShadow=`0 0 7px ${ec}`;
+    $(['ev1','ev2','ev3','ev4'][i]).textContent=(v*.42).toFixed(2);
+  });
+  $('emf-rate').textContent=`RATE: ${(S.emfSmooth*.9+Math.random()*1.5).toFixed(1)}/s`;
+  $('emf-snr').textContent=`SNR: ${(42-S.emfAnomalyClass*5.5+Math.random()*2).toFixed(1)}dB`;
+  $('emf-alert').style.opacity=S.emfAnomalyClass>=3?'1':'0';
+  if(S.emfAnomalyClass>=3 && t%10===0) emfTick(S.emfSmooth);
+  drawEMFWave();
+
+  // ─── TEMPERATURE (Newton's cooling, thermal lag ~3s)
+  S.tempTarget=physTemp(t);
+  S.temp+=(S.tempTarget-S.temp)*.025; // realistic thermal lag
+  S.tempTick++;
+  if(S.tempTick%60===0){ S.tempDeltaMin=(S.temp-S.tempPrevMin)*60; S.tempPrevMin=S.temp; }
+  drawTemp(S.temp);
+  const tmpC=S.temp<10?'#00cfff':S.temp<16?'#7aefff':S.temp<22?'#00ff88':'#ffb300';
+  const tmpEl=$('temp-val'); tmpEl.textContent=`${S.temp.toFixed(1)}°C`;
+  tmpEl.style.color=tmpC; tmpEl.style.textShadow=`0 0 14px ${tmpC}`;
+  $('temp-delta').textContent=`Δ ${S.tempDeltaMin>=0?'+':''}${S.tempDeltaMin.toFixed(1)}°/min`;
+  const hum=physHumidity(S.temp);
+  $('temp-rh').textContent=`RH: ${hum.rh}%  |  DEW: ${hum.dew.toFixed(1)}°C`;
+  if(S.coldSpotActive && t-lastLoggedCold>300){ lastLoggedCold=t; coldChime(); log(`Cold spot: ${S.temp.toFixed(1)}°C — convection anomaly detected`,'warn','THERM'); }
+
+  // ─── IONS
+  const ions=physIons(t,S.presence);
+  // Smooth ion readings (Geiger integrator, ~2s RC time constant)
+  Object.keys(S.ionSmooth).forEach(k=>{ S.ionSmooth[k]+=(ions[k]-S.ionSmooth[k])*.05; });
+  const ionMax={alpha:40,beta:28,gamma:18,ecto:80};
+  ['alpha','beta','gamma','ecto'].forEach((k,i)=>{
+    const ids=['ion-a','ion-b','ion-g','ion-e']; const vids=['ionv-a','ionv-b','ionv-g','ionv-e'];
+    const v=S.ionSmooth[k];
+    $(ids[i]).style.width=Math.min(100,v/ionMax[k]*100)+'%';
+    $(vids[i]).textContent=v.toFixed(1);
+  });
+  const total=(S.ionSmooth.alpha+S.ionSmooth.beta+S.ionSmooth.gamma+S.ionSmooth.ecto);
+  $('ion-total').textContent=total.toFixed(1);
+  $('ion-msv').textContent=((total*.0057).toFixed(3)); // rough mSv/h conversion
+  if(S.ionSmooth.ecto>18 && t-lastLoggedIon>250){ lastLoggedIon=t; log(`Ectoplasmic resonance: ${S.ionSmooth.ecto.toFixed(1)} pCi/L`,'danger','ION'); }
+
+  // ─── AUDIO
+  if(S.micActive && S.micAnalyser && S.micBuf){
+    S.micAnalyser.getByteFrequencyData(S.micBuf);
+    const len=Math.min(64,S.micBuf.length);
+    for(let i=0;i<len;i++) S.fftBins[i]=S.micBuf[i];
+    const rms=Math.sqrt(S.micBuf.reduce((s,v)=>s+v*v,0)/S.micBuf.length);
+    S.rmsDb=-80+(rms/255)*55;
+  } else {
+    const audioLevel=physAudio(t);
+    S.fftBins=S.fftBins.map((v,i)=>{
+      const target=(audioLevel/100)*210*Math.pow(.82,i/7)+Math.random()*25;
+      return Math.max(0,Math.min(255,v*.72+target*.28));
+    });
+    S.rmsDb=-55+(audioLevel/100)*38;
+  }
+  // Peak hold with slow decay (−10 dB/s simulated)
+  const peakBin=Math.max(...S.fftBins);
+  S.peakDecay=Math.max(0,S.peakDecay*.9975);
+  if(peakBin>S.peakDecay) S.peakDecay=peakBin;
+  S.peakDb=-60+(S.peakDecay/255)*55;
+  $('a-rms').textContent=`${S.rmsDb.toFixed(1)}dB`;
+  $('a-peak').textContent=`${S.peakDb.toFixed(1)}dB`;
+  $('a-infra').textContent=`${S.infraHz.toFixed(1)}Hz`;
+  const evpM=S.presence>45?`${Math.min(99,S.presence*1.1+Math.random()*8).toFixed(0)}%`:'--';
+  $('a-evp').textContent=evpM; $('a-evp').style.color=S.presence>45?'var(--danger)':'var(--neon)';
+  drawAudio();
+
+  // ─── MOTION / GYRO
+  if(!S.gyroActive){ S.gyroZ=((S.gyroZ+sn(t*.006,SEEDS[0])*.4)+360)%360; S.gyroX=sn(t*.008,SEEDS[1])*12; S.gyroY=sn(t*.007,SEEDS[2])*18; }
+  if(!S.motionActive){ S.motionX=sn(t*.012,SEEDS[3])*1.8; S.motionY=sn(t*.009,SEEDS[4])*1.8; S.motionZ=9.81+sn(t*.01,SEEDS[5])*.5; }
+  const motMag=Math.sqrt(S.motionX**2+S.motionY**2+(S.motionZ-9.81)**2);
+  $('s-gyro').textContent=`${S.gyroZ.toFixed(1)}°`;
+  $('s-gyro-sub').textContent=`ROLL:${S.gyroX.toFixed(0)}° PITCH:${S.gyroY.toFixed(0)}°`;
+  $('sb-gyro').style.width=Math.min(100,Math.abs(S.gyroZ)/360*100)+'%';
+  $('s-mot').textContent=`${motMag.toFixed(3)}g`;
+  $('s-mot-sub').textContent=`X:${S.motionX.toFixed(2)} Y:${S.motionY.toFixed(2)} Z:${S.motionZ.toFixed(2)}`;
+  $('sb-mot').style.width=Math.min(100,motMag/3*100)+'%';
+
+  // ─── BARO (realistic slow drift)
+  const baroTarget=physBaro(t);
+  S.baroSmooth+=(baroTarget-S.baroSmooth)*.008;
+  S.baroTrend=S.baroSmooth-S.baroPrev; S.baroPrev=S.baroSmooth;
+  $('s-baro').textContent=`${S.baroSmooth.toFixed(1)}hPa`;
+  const baroTrend=S.baroTrend>0.04?'RISING ↑':S.baroTrend<-0.04?'FALLING ↓':'STABLE →';
+  $('s-baro-sub').textContent=`TREND: ${baroTrend}`;
+  $('sb-baro').style.width=((S.baroSmooth-975)/70*100)+'%';
+
+  // ─── LUX
+  const luxTarget=physLux(t);
+  S.luxSmooth+=(luxTarget-S.luxSmooth)*.06;
+  $('s-lux').textContent=`${S.luxSmooth.toFixed(0)}lx`;
+  $('s-lux-sub').textContent=S.luxSmooth<12?'⚠ DARKNESS ANOMALY':S.luxSmooth<40?'DIM ENVIRONMENT':'AMBIENT NOMINAL';
+  $('sb-lux').style.width=Math.min(100,S.luxSmooth/200*100)+'%';
+  if(S.luxSmooth<12 && t-lastLoggedLux>240){ lastLoggedLux=t; log('Photon interference — unexplained light suppression','warn','LIGHT'); }
+
+  // ─── COMPASS
+  if(!S.gyroActive){ S.compassHeading=(S.compassHeading+sn(t*.004,SEEDS[0])*.4+360)%360; }
+  S.compassDisturbance=S.emfSmooth/100;
+  if(S.compassDisturbance>.7) S.compassHeading=(S.compassHeading+(Math.random()-.5)*2.5+360)%360;
+  $('c-heading').textContent=`${Math.round(S.compassHeading)}°`;
+  $('c-decl').textContent=`${S.compassDecl.toFixed(1)}°`;
+  const dLbl=S.compassDisturbance<.3?'LOW':S.compassDisturbance<.6?'MODERATE':'HIGH';
+  $('c-dist').textContent=dLbl; $('c-dist').style.color=S.compassDisturbance<.3?'var(--neon)':S.compassDisturbance<.6?'var(--warn)':'var(--danger)';
+  $('c-anom').textContent=S.compassDisturbance>.6?'⚠ DETECTED':'NONE'; $('c-anom').style.color=S.compassDisturbance>.6?'var(--danger)':'var(--neon)';
+  drawCompass(S.compassHeading,S.compassDisturbance);
+
+  // ─── ENTITIES
+  updateEntities(); updateRadarUI();
+
+  // ─── PRESENCE (multi-factor weighted model)
+  const motScore=Math.min(100,motMag*40+Math.abs(sn(t*.004,SEEDS[5]))*5);
+  const tmpScore=S.temp<10?100:S.temp<15?(15-S.temp)/5*75:S.temp<18?(18-S.temp)/3*30:0;
+  const audScore=Math.max(0,(S.rmsDb+55)/48*100);
+  const emfScore=S.emfSmooth;
+  const ionScore=Math.min(100,S.ionSmooth.ecto*1.8+S.ionSmooth.gamma*.5);
+  S.presFactors={emf:emfScore,audio:audScore,temp:tmpScore,motion:motScore};
+  const presTarget=emfScore*.28+audScore*.18+tmpScore*.24+motScore*.12+ionScore*.18;
+  S.presence+=(presTarget-S.presence)*.035;
+  S.presence=Math.min(100,Math.max(0,S.presence));
+  const pi=Math.round(S.presence);
+  const pc=pi<40?'#00ff88':pi<70?'#ffb300':'#ff1744';
+
+  // Factor bars
+  [['pff-emf','pfv-emf',emfScore],['pff-aud','pfv-aud',audScore],['pff-tmp','pfv-tmp',tmpScore],['pff-mot','pfv-mot',motScore]].forEach(([bid,vid,v])=>{
+    const c=v<40?'var(--neon)':v<70?'var(--warn)':'var(--danger)';
+    $(bid).style.width=Math.min(100,v)+'%'; $(bid).style.background=c;
+    $(vid).textContent=v.toFixed(0)+'%'; $(vid).style.color=c;
+  });
+
+  $('pres-pct').textContent=pi+'%';
+  $('pres-pct').style.color=pc; $('pres-pct').style.textShadow=`0 0 20px ${pc}`;
+  const psMsgs=['BASELINE — NO ANOMALIES','TRACE READINGS — MONITORING','⚠ ELEVATED ACTIVITY','⚠ ENTITY PRESENCE SUSPECTED','⚠⚠ ENTITY MANIFESTING','⚠⚠ DANGER — IMMEDIATE THREAT'];
+  const psi=Math.min(5,Math.floor(pi/18));
+  $('pres-status').textContent=psMsgs[psi]; $('pres-status').style.color=pc;
+  drawPresence(pi);
+
+  // Threat chip
+  const threats=['NONE','LOW','MODERATE','HIGH','CRITICAL','EXTREME'];
+  $('chip-threat').textContent=`THREAT: ${threats[psi]}`;
+  $('chip-threat').className='chip '+(psi>=4?'danger':psi>=2?'warn':'');
+
+  // ─── HIGH-ACTIVITY ALERT
+  if(pi>80){ S.highFrames++; if(S.highFrames>75&&S.alertCooldown<=0){triggerAlert();S.alertCooldown=450;} }
+  else{ S.highFrames=Math.max(0,S.highFrames-1); if(pi<60) deactivateAlert(); }
+  if(S.alertCooldown>0) S.alertCooldown--;
+
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+// ═══ ALERT ═══════════════════════════════════════════════
+function triggerAlert(){
+  if(S.alertActive) return;
+  S.alertActive=true;
+  $('alert-overlay').style.display='block';
+  $('entity-banner').style.display='block';
+  alertSiren();
+  try{navigator.vibrate?.([300,100,300,100,600]);}catch(e){}
+  log('⚠ CRITICAL: Entity manifestation threshold exceeded','danger','ALERT');
+  $('chip-mode').textContent='⚠ ALERT'; $('chip-mode').className='chip danger';
+}
+function deactivateAlert(){
+  if(!S.alertActive) return;
+  S.alertActive=false;
+  $('alert-overlay').style.display='none';
+  $('entity-banner').style.display='none';
+  if(S.scanning){$('chip-mode').textContent='SCANNING'; $('chip-mode').className='chip';}
+}
+
+// ═══ SCAN BUTTON ═════════════════════════════════════════
+$('scan-btn').addEventListener('click',()=>{
+  ACtx(); S.scanning=!S.scanning;
+  if(S.scanning){
+    S.startTime=Date.now();
+    $('scan-btn').textContent='◼ TERMINATE SCAN'; $('scan-btn').classList.add('active');
+    $('chip-mode').textContent='SCANNING'; $('chip-mode').className='chip';
+    log('Scan initiated — all sensor arrays active','warn','SYS');
+    tone(440,.05,.18); setTimeout(()=>tone(880,.05,.2),65); setTimeout(()=>tone(1760,.3,.22),140);
+    initMic(); initMotion();
+    try{navigator.vibrate?.(100);}catch(e){}
+  } else {
+    $('scan-btn').textContent='⬡ INITIATE SCAN'; $('scan-btn').classList.remove('active');
+    $('chip-mode').textContent='STANDBY'; $('chip-mode').className='chip';
+    deactivateAlert(); S.entities=[];
+    log('Scan terminated — returning to standby','info','SYS');
+    tone(220,.5,.18,'sine');
+  }
+});
+
+// ═══ EVP SCANNER ═════════════════════════════════════════
+$('evp-btn').addEventListener('click',()=>{
+  if(S.evpBusy) return;
+  S.evpBusy=true; ACtx();
+  const btn=$('evp-btn'); btn.disabled=true; btn.textContent='◎ SCANNING FREQUENCIES...';
+  const screen=$('evp-screen'); screen.innerHTML='';
+  const phrase=EVP_PHRASES[Math.floor(Math.random()*EVP_PHRASES.length)];
+  const conf=Math.round(28+S.presence*.72+Math.random()*12);
+  const delay=1400+Math.random()*2800;
+  const staticChars='▒▓█░▒▓▒░█▓▒░▓▒█░▒▓';
+  // Phase 1 — static
+  const si=setInterval(()=>{
+    let s='';
+    for(let i=0;i<14+Math.floor(Math.random()*7);i++) s+=staticChars[Math.floor(Math.random()*staticChars.length)];
+    screen.textContent=s;
+    noise(.07,.05,700+Math.random()*500);
+  },65);
+  setTimeout(()=>{
+    clearInterval(si); noise(.7,.14); screen.innerHTML='';
+    // Phase 2 — typewriter
+    let i=0;
+    const ti=setInterval(()=>{
+      const sp=document.createElement('span');
+      sp.textContent=phrase[i];
+      sp.style.color=`hsl(${135-i*2},100%,${58+Math.random()*18}%)`;
+      screen.appendChild(sp);
+      tone(175+Math.random()*200,.05,.06,'triangle');
+      if(++i>=phrase.length){
+        clearInterval(ti);
+        btn.disabled=false; btn.textContent='◉ SCAN FOR VOICES'; S.evpBusy=false;
+        S.evpCount++; $('evp-count-badge').textContent=`${S.evpCount} CAPTURED`;
+        $('evp-conf-fill').style.width=conf+'%'; $('evp-conf-pct').textContent=conf+'%';
+        log(`EVP captured [conf:${conf}%]: "${phrase}"`,'evp','EVP');
+        noise(.2,.08,220);
+      }
+    },65);
+  },delay);
+});
+
+// ═══ SPIRIT IDENTIFIER ═══════════════════════════════════
+$('spirit-btn').addEventListener('click',()=>{
+  if(S.spiritCooldown) return;
+  S.spiritCooldown=true; ACtx();
+  noise(.45,.13,140); tone(110,.85,.2,'sawtooth');
+  [$('sp-name'),$('sp-date'),$('sp-cause'),$('sp-class')].forEach(e=>e.style.opacity='0');
+  setTimeout(()=>{
+    const first=SP_FIRST[Math.floor(Math.random()*SP_FIRST.length)];
+    const last=SP_LAST[Math.floor(Math.random()*SP_LAST.length)];
+    const year=1280+Math.floor(Math.random()*720);
+    const age=18+Math.floor(Math.random()*65);
+    const cause=SP_CAUSES[Math.floor(Math.random()*SP_CAUSES.length)];
+    const ci=Math.min(5,Math.floor(S.presence/20));
+    const clbl=SP_CLASSES[ci], ccol=SP_CLASS_COL[ci];
+    $('sp-name').textContent=`${first} ${last}`;
+    $('sp-date').textContent=`${year} CE · Age at death: ${age}`;
+    $('sp-cause').textContent=cause;
+    $('sp-class').textContent=clbl; $('sp-class').style.borderColor=ccol; $('sp-class').style.color=ccol;
+    [$('sp-name'),$('sp-date'),$('sp-cause'),$('sp-class')].forEach(e=>e.style.opacity='1');
+    S.spiritCount++; $('sp-count').textContent=`${S.spiritCount} IDENTIFIED`;
+    log(`Spirit: ${first} ${last} (${year} CE) — ${clbl}`,'warn','SPIRIT');
+    try{navigator.vibrate?.([100,50,100]);}catch(e){}
+    setTimeout(()=>{S.spiritCooldown=false;},2000);
+  },750);
+});
+</script>
+</body>
+</html>
